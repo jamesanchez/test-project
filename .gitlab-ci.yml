@@ -1,0 +1,138 @@
+# Pipeline Principal - POC Module Pipelines
+# Este pipeline utiliza todos los módulos de la shared library
+
+# Definición de stages directamente en el pipeline principal
+stages:
+  - validate      # Validaciones básicas y de cambios
+  - security      # Validaciones de seguridad
+  - quality       # Validaciones de calidad
+  - test          # Pruebas de rendimiento
+  - integration   # Pruebas de integración
+
+# Variables globales del pipeline
+variables:
+  PROJECT_NAME: "poc-module-pipelines"
+  PROJECT_VERSION: "1.0.0"
+  PIPELINE_TIMEOUT: "60m"
+  RETRY_LIMIT: "2"
+  
+  # Habilitar todos los módulos
+  VALIDATION_ENABLED: "true"
+  DUMMY1_ENABLED: "true"
+  DUMMY2_ENABLED: "true"
+  DUMMY3_ENABLED: "true"
+  DUMMY4_ENABLED: "true"
+  DUMMY5_ENABLED: "true"
+  
+  # Configuraciones específicas
+  QUALITY_THRESHOLD: "85"
+  PERFORMANCE_TARGET: "900"
+  SECURITY_LEVEL: "high"
+  INTEGRATION_ENV: "staging"
+
+# Configuración global para todos los jobs
+.global_configuration:
+  retry: 1
+  interruptible: true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - logs/
+      - reports/
+
+# Include de los módulos (sin stages.yml)
+include:
+  # Change validation module
+  - project: 'shared-library/ci-templates'
+    file: 'modules/change_validation.yml'
+    ref: 'main'
+  
+  # Dummy modules
+  - project: 'shared-library/ci-templates'
+    file: 'modules/dummy1.yml'
+    ref: 'main'
+  - project: 'shared-library/ci-templates'
+    file: 'modules/dummy2.yml'
+    ref: 'main'
+  - project: 'shared-library/ci-templates'
+    file: 'modules/dummy3.yml'
+    ref: 'main'
+  - project: 'shared-library/ci-templates'
+    file: 'modules/dummy4.yml'
+    ref: 'main'
+  - project: 'shared-library/ci-templates'
+    file: 'modules/dummy5.yml'
+    ref: 'main'
+
+# Jobs principales del pipeline
+pipeline_overview:
+  stage: validate
+  image: alpine:latest
+  script:
+    - |
+      echo "🚀 POC Module Pipelines - Pipeline Overview"
+      echo "📋 Project: $PROJECT_NAME"
+      echo "📦 Version: $PROJECT_VERSION"
+      echo "🔧 Modules enabled:"
+      echo "   ✅ Change Validation"
+      echo "   ✅ Dummy1 - Basic Validation"
+      echo "   ✅ Dummy2 - Security Check"
+      echo "   ✅ Dummy3 - Quality Check"
+      echo "   ✅ Dummy4 - Performance Test"
+      echo "   ✅ Dummy5 - Integration Test"
+      echo ""
+      echo "📊 Pipeline stages:"
+      echo "   1️⃣ validate"
+      echo "   2️⃣ security"
+      echo "   3️⃣ quality"
+      echo "   4️⃣ test"
+      echo "   5️⃣ integration"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+
+# Job de resumen de resultados
+pipeline_summary:
+  stage: integration
+  image: alpine:latest
+  script:
+    - |
+      echo "📊 Pipeline Summary - POC Module Pipelines"
+      echo "✅ All modules executed successfully!"
+      echo ""
+      echo "🔍 Validations performed:"
+      echo "   📝 Change validation"
+      echo "   🔒 Security checks"
+      echo "   📊 Quality analysis"
+      echo "   ⚡ Performance tests"
+      echo "   🔗 Integration tests"
+      echo ""
+      echo "📈 Results:"
+      echo "   🎯 Quality threshold: $QUALITY_THRESHOLD%"
+      echo "   ⚡ Performance target: $PERFORMANCE_TARGET req/s"
+      echo "   🛡️  Security level: $SECURITY_LEVEL"
+      echo "   🌍 Integration env: $INTEGRATION_ENV"
+  needs:
+    - validate_code_changes
+    - dummy1_basic_validation
+    - dummy2_security_validation
+    - dummy3_quality_validation
+    - dummy4_performance_validation
+    - dummy5_integration_validation
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+
+# Job de notificación (opcional)
+notification:
+  stage: .post
+  image: alpine:latest
+  script:
+    - |
+      echo "🔔 Pipeline Notification"
+      echo "📧 Pipeline completed: $CI_PIPELINE_URL"
+      echo "🏷️  Branch: $CI_COMMIT_REF_NAME"
+      echo "👤 Author: $CI_COMMIT_AUTHOR"
+      echo "📅 Date: $(date)"
+  when: always
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
