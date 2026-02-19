@@ -1,6 +1,7 @@
  # Pipeline Principal - POC Module Pipelines
 # Este pipeline utiliza todos los módulos de la shared library
 
+
 # Definición de stages directamente en el pipeline principal
 stages:
   - validate      # Validaciones básicas y de cambios
