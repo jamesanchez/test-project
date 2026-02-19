@@ -41,6 +41,16 @@ variables:
       - logs/
       - reports/
 
+# Configuración para runners Linux
+.linux_runner:
+  tags:
+    - ubuntu-ci-runner-jsg
+
+# Configuración para runners Windows  
+.windows_runner:
+  tags:
+    - windows-op-rl
+
 # Include de los módulos (sin stages.yml)
 include:
   # Change validation module
@@ -67,6 +77,9 @@ include:
 
 # Jobs principales del pipeline
 pipeline_overview:
+  extends:
+    - .global_configuration
+    - .linux_runner
   stage: validate
   image: alpine:latest
   script:
@@ -93,6 +106,9 @@ pipeline_overview:
 
 # Job de resumen de resultados
 pipeline_summary:
+  extends:
+    - .global_configuration
+    - .linux_runner
   stage: integration
   image: alpine:latest
   script:
@@ -124,6 +140,9 @@ pipeline_summary:
 
 # Job de notificación (opcional)
 notification:
+  extends:
+    - .global_configuration
+    - .linux_runner
   stage: .post
   image: alpine:latest
   script:
