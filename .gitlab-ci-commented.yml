@@ -1,0 +1,214 @@
+# =============================================================================
+# PIPELINE PRINCIPAL - POC MODULE PIPELINES CON SHARED LIBRARY
+# =============================================================================
+# Este pipeline demuestra cómo utilizar módulos reutilizables desde una shared library
+# Ubicación: test-project/.gitlab-ci.yml
+# Author: DevOps Team
+# Version: 1.0.0
+
+# =============================================================================
+# SECCIÓN 1: DEFINICIÓN DE STAGES
+# =============================================================================
+# Los stages definen el orden de ejecución del pipeline.
+# Cada job se ejecuta en su stage correspondiente en orden secuencial.
+# Si un job falla, los jobs de stages posteriores no se ejecutan (a menos que se especifique lo contrario).
+
+stages:
+  - validate      # 🔍 Stage 1: Validaciones básicas y de cambios
+  - security      # 🔒 Stage 2: Validaciones de seguridad  
+  - quality       # 📊 Stage 3: Validaciones de calidad
+  - test          # ⚡ Stage 4: Pruebas de rendimiento
+  - integration   # 🔗 Stage 5: Pruebas de integración
+
+# =============================================================================
+# SECCIÓN 2: VARIABLES GLOBALES DEL PIPELINE
+# =============================================================================
+# Estas variables están disponibles para todos los jobs del pipeline.
+# Controlan el comportamiento de los módulos y configuraciones específicas.
+
+variables:
+  # Información del proyecto
+  PROJECT_NAME: "poc-module-pipelines"
+  PROJECT_VERSION: "1.0.0"
+  PIPELINE_TIMEOUT: "60m"
+  RETRY_LIMIT: "2"
+  
+  # 🔧 CONTROL DE MÓDULOS - Variables que activan/desactivan módulos específicos
+  # Estas variables son leídas por los módulos incluidos para decidir si ejecutarse
+  VALIDATION_ENABLED: "true"    # Activa el módulo change_validation.yml
+  DUMMY1_ENABLED: "true"        # Activa el módulo dummy1.yml
+  DUMMY2_ENABLED: "true"        # Activa el módulo dummy2.yml
+  DUMMY3_ENABLED: "true"        # Activa el módulo dummy3.yml
+  DUMMY4_ENABLED: "true"        # Activa el módulo dummy4.yml
+  DUMMY5_ENABLED: "true"        # Activa el módulo dummy5.yml
+  
+  # 🎯 CONFIGURACIONES ESPECÍFICAS - Variables que personalizan el comportamiento
+  QUALITY_THRESHOLD: "85"        # Umbral de calidad para dummy3.yml
+  PERFORMANCE_TARGET: "900"      # Objetivo de rendimiento para dummy4.yml
+  SECURITY_LEVEL: "high"         # Nivel de seguridad para dummy2.yml
+  INTEGRATION_ENV: "staging"     # Ambiente de integración para dummy5.yml
+
+# =============================================================================
+# SECCIÓN 3: CONFIGURACIONES GLOBALES (TEMPLATES ANÓNIMOS)
+# =============================================================================
+# Estos templates son reutilizables y definen configuraciones comunes.
+# Los jobs que heredan de estos templates obtienen automáticamente su configuración.
+
+# Configuración global aplicada a todos los jobs que la heredan
+.global_configuration:
+  retry: 1                      # Reintentar el job una vez si falla
+  interruptible: true           # Permite cancelar el job si se inicia uno nuevo
+  artifacts:                    # Define los artefactos generados
+    when: always                 # Guardar artefactos siempre (éxito o fallo)
+    expire_in: 1 week           # Los artefactos expiran en 1 semana
+    paths:
+      - logs/                   # Directorio de logs
+      - reports/                # Directorio de reportes
+
+# Configuración específica para runners Linux
+.linux_runner:
+  tags:
+    - ubuntu-ci-runner-jsg       # Tag del runner Linux a utilizar
+
+# Configuración específica para runners Windows
+.windows_runner:
+  tags:
+    - windows-op-rl            # Tag del runner Windows a utilizar
+
+# =============================================================================
+# SECCIÓN 4: INCLUDE DE MÓDULOS DESDE SHARED LIBRARY
+# =============================================================================
+# ESTA ES LA PARTE CLAVE del pipeline con shared libraries.
+# Aquí importamos módulos reutilizables desde otro proyecto de GitLab.
+
+include:
+  # 🔄 MÓDULO DE VALIDACIÓN DE CAMBIOS
+  # Importa el archivo change_validation.yml desde el proyecto 'devops/module-pipelines'
+  # Ruta completa: poc/shared-library/ci-templates/modules/change_validation.yml
+  # ref: 'main' indica que usa la rama main del proyecto
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/change_validation.yml'
+    ref: 'main'
+  
+  # 🔄 MÓDULOS DUMMY (Ejemplos de validaciones especializadas)
+  # Cada módulo se importa individualmente y contiene sus propios jobs y templates
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy1.yml'
+    ref: 'main'                  # Validación básica
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy2.yml'
+    ref: 'main'                  # Check de seguridad
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy3.yml'
+    ref: 'main'                  # Análisis de calidad
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy4.yml'
+    ref: 'main'                  # Pruebas de rendimiento
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy5.yml'
+    ref: 'main'                  # Pruebas de integración
+
+# =============================================================================
+# SECCIÓN 5: JOBS ESPECÍFICOS DEL PROYECTO
+# =============================================================================
+# Estos jobs son específicos de este proyecto y no vienen de la shared library.
+
+# Job informativo que muestra el panorama del pipeline
+pipeline_overview:
+  extends:                       # Hereda configuración de múltiples templates
+    - .global_configuration      # Hereda retry, artifacts, etc.
+    - .linux_runner            # Hereda el tag del runner Linux
+  stage: validate               # Se ejecuta en el stage 'validate'
+  image: alpine:latest         # Usa la imagen Docker Alpine
+  script:
+    - |
+      echo "🚀 POC Module Pipelines - Pipeline Overview"
+      echo "📋 Project: $PROJECT_NAME"
+      echo "📦 Version: $PROJECT_VERSION"
+      echo "🔧 Modules enabled:"
+      echo "   ✅ Change Validation"
+      echo "   ✅ Dummy1 - Basic Validation"
+      echo "   ✅ Dummy2 - Security Check"
+      echo "   ✅ Dummy3 - Quality Check"
+      echo "   ✅ Dummy4 - Performance Test"
+      echo "   ✅ Dummy5 - Integration Test"
+      echo ""
+      echo "📊 Pipeline stages:"
+      echo "   1️⃣ validate"
+      echo "   2️⃣ security"
+      echo "   3️⃣ quality"
+      echo "   4️⃣ test"
+      echo "   5️⃣ integration"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"    # Solo ejecutar en push commits
+
+# Job de resumen que se ejecuta al final del pipeline
+pipeline_summary:
+  extends:
+    - .global_configuration
+    - .linux_runner
+  stage: integration            # Se ejecuta en el stage 'integration'
+  image: alpine:latest
+  script:
+    - |
+      echo "📊 Pipeline Summary - POC Module Pipelines"
+      echo "✅ All modules executed successfully!"
+      echo ""
+      echo "🔍 Validations performed:"
+      echo "   📝 Change validation"
+      echo "   🔒 Security checks"
+      echo "   📊 Quality analysis"
+      echo "   ⚡ Performance tests"
+      echo "   🔗 Integration tests"
+      echo ""
+      echo "📈 Results:"
+      echo "   🎯 Quality threshold: $QUALITY_THRESHOLD%"
+      echo "   ⚡ Performance target: $PERFORMANCE_TARGET req/s"
+      echo "   🛡️  Security level: $SECURITY_LEVEL"
+      echo "   🌍 Integration env: $INTEGRATION_ENV"
+  needs:                        # Dependencias explícitas (no espera al stage, sino a estos jobs)
+    - validate_code_changes     # Job del módulo change_validation.yml
+    - dummy1_basic_validation    # Job del módulo dummy1.yml
+    - dummy2_security_validation # Job del módulo dummy2.yml
+    - dummy3_quality_validation # Job del módulo dummy3.yml
+    - dummy4_performance_validation # Job del módulo dummy4.yml
+    - dummy5_integration_validation # Job del módulo dummy5.yml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+
+# Job de notificación que se ejecuta siempre al final
+notification:
+  extends:
+    - .global_configuration
+    - .linux_runner
+  stage: .post                  # Stage especial que se ejecuta al final (éxito o fallo)
+  image: alpine:latest
+  script:
+    - |
+      echo "🔔 Pipeline Notification"
+      echo "📧 Pipeline completed: $CI_PIPELINE_URL"
+      echo "🏷️  Branch: $CI_COMMIT_REF_NAME"
+      echo "👤 Author: $CI_COMMIT_AUTHOR"
+      echo "📅 Date: $(date)"
+  when: always                  # Ejecutar siempre (incluso si jobs anteriores fallan)
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+
+# =============================================================================
+# FLUJO DE EJECUCIÓN EXPLICADO:
+# =============================================================================
+# 1. GitLab CI lee este archivo .gitlab-ci.yml
+# 2. Procesa la sección 'include' y descarga los módulos desde 'devops/module-pipelines'
+# 3. Combina todo el contenido (este archivo + los módulos importados)
+# 4. Evalúa las variables globales y las reglas de cada job
+# 5. Ejecuta los jobs según el orden de los stages y las dependencias
+# 
+# Los jobs de los módulos se ejecutan porque:
+# - Las variables como VALIDATION_ENABLED="true" activan las reglas en los módulos
+# - Los módulos definen sus propios jobs con stages específicos
+# - Los templates de los módulos heredan la configuración de runners
+#
+# Ejemplo de cómo un módulo decide ejecutarse:
+# En change_validation.yml hay una regla: if: $VALIDATION_ENABLED == "true"
+# Como esta variable está definida aquí como "true", el job se ejecuta.
+# =============================================================================

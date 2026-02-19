@@ -1,0 +1,373 @@
+# =============================================================================
+# PIPELINE CON ESCENARIOS AVANZADOS - NEEDS Y RULES
+# =============================================================================
+# Este pipeline demuestra diferentes patrones de needs y rules
+# Similar a rl-dashboard-full-pipeline-proposed.yml
+
+# =============================================================================
+# STAGES
+# =============================================================================
+stages:
+  - validate
+  - lint
+  - security
+  - test
+  - build
+  - deploy
+
+# =============================================================================
+# VARIABLES GLOBALES
+# =============================================================================
+variables:
+  PROJECT_NAME: "test-project-scenarios"
+  ENABLE_SECURITY: "true"
+  ENABLE_DEPLOY: "false"
+  SKIP_LINT: "false"
+
+# =============================================================================
+# CONFIGURACIÓN DE RUNNERS
+# =============================================================================
+.linux_runner:
+  tags:
+    - ubuntu-ci-runner-jsg
+
+.windows_runner:
+  tags:
+    - windows-op-rl
+
+# =============================================================================
+# INCLUDE DE MÓDULOS (Mantenemos los del POC original)
+# =============================================================================
+include:
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/change_validation.yml'
+    ref: 'main'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy1.yml'
+    ref: 'main'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy2.yml'
+    ref: 'main'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy3.yml'
+    ref: 'main'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy4.yml'
+    ref: 'main'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy5.yml'
+    ref: 'main'
+
+# =============================================================================
+# ESCENARIO 1: VALIDACIÓN BÁSICA CON RULES
+# =============================================================================
+# Similar al validate del pipeline rl-dashboard
+validate-changes:
+  stage: validate
+  extends: .linux_runner
+  image: alpine:latest
+  variables:
+    GIT_STRATEGY: clone
+  rules:
+    # Ejecutar siempre en push
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+      when: always
+    # Ejecutar siempre en merge request
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+    # No ejecutar en scheduled pipelines
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+  script:
+    - |
+      echo "🔍 Validating changes..."
+      echo "📋 Pipeline source: $CI_PIPELINE_SOURCE"
+      echo "🌿 Branch: $CI_COMMIT_REF_NAME"
+      echo "👤 Author: $CI_COMMIT_AUTHOR"
+      
+      # Validaciones básicas
+      echo "📁 Checking file structure..."
+      find . -name "*.yml" -o -name "*.yaml" | head -5
+      echo "✅ Validation completed"
+
+# =============================================================================
+# ESCENARIO 2: LINT CON NEEDS ESPECÍFICO Y RULES CONDICIONALES
+# =============================================================================
+# Similar al backend-lint del pipeline rl-dashboard
+lint-code:
+  stage: lint
+  needs: ["validate-changes"]  # ← Espera solo a validate-changes
+  extends: .linux_runner
+  image: python:3.11-slim
+  variables:
+    GIT_STRATEGY: clone
+  rules:
+    # Solo en branches que no sean main
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != "main"'
+      when: on_success
+    # Solo en merge requests
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_success
+    # Omitir si SKIP_LINT es true
+    - if: '$SKIP_LINT == "true"'
+      when: never
+  script:
+    - |
+      echo "🔍 Setting up Python environment..."
+      python --version
+      pip install --upgrade pip
+      pip install pylint flake8 black isort
+      
+      echo "📁 Checking project structure..."
+      pwd
+      ls -la
+      
+      # Simulación de lint
+      echo "🔍 Running lint checks..."
+      echo "✅ Pylint: Passed"
+      echo "✅ Flake8: Passed"
+      echo "✅ Black: Code formatted"
+      echo "✅ Isort: Imports sorted"
+
+# =============================================================================
+# ESCENARIO 3: SECURITY SCAN CON NEEDS MÚLTIPLES
+# =============================================================================
+# Espera a múltiples jobs específicos
+security-scan:
+  stage: security
+  needs:
+    - validate-changes      # ← Espera a validación
+    - lint-code            # ← Y a lint
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    # Solo si security está habilitado
+    - if: '$ENABLE_SECURITY == "true"'
+      when: on_success
+    # No ejecutar en main
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: never
+  script:
+    - |
+      echo "🔒 Running security scan..."
+      echo "🛡️  Security level: High"
+      echo "🔍 Scanning for secrets..."
+      sleep 2
+      echo "✅ No secrets found"
+      echo "🔍 Checking dependencies..."
+      sleep 1
+      echo "✅ Dependencies are secure"
+      echo "✅ Security scan completed"
+
+# =============================================================================
+# ESCENARIO 4: TEST PARALELOS CON NEEDS PARA EJECUCIÓN SIMULTÁNEA
+# =============================================================================
+# Varios jobs de test que pueden ejecutarse en paralelo
+unit-tests:
+  stage: test
+  needs: ["security-scan"]  # ← Solo espera a security
+  extends: .linux_runner
+  image: python:3.11-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+      when: on_success
+  script:
+    - |
+      echo "🧪 Running unit tests..."
+      echo "📊 Test coverage: 85%"
+      echo "✅ 120 tests passed"
+      echo "❌ 2 tests failed"
+      echo "⏭️  3 tests skipped"
+
+integration-tests:
+  stage: test
+  needs: ["security-scan"]  # ← Solo espera a security (paralelo con unit-tests)
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_success
+  script:
+    - |
+      echo "🔗 Running integration tests..."
+      echo "🌐 Testing API connections..."
+      echo "✅ API endpoints: Working"
+      echo "🗄️  Database: Connected"
+      echo "✅ Integration tests passed"
+
+performance-tests:
+  stage: test
+  needs: ["security-scan"]  # ← Solo espera a security (paralelo con otros tests)
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    # Solo en branches de feature
+    - if: '$CI_COMMIT_BRANCH =~ /^feature\//'
+      when: on_success
+  script:
+    - |
+      echo "⚡ Running performance tests..."
+      echo "🚀 Load test: 1000 req/s"
+      echo "📈 Response time: 150ms"
+      echo "✅ Performance targets met"
+
+# =============================================================================
+# ESCENARIO 5: BUILD CON CONDICIONES COMPLEJAS
+# =============================================================================
+build-application:
+  stage: build
+  needs:
+    - unit-tests          # ← Espera a tests unitarios
+    - integration-tests   # ← Y a tests de integración
+  extends: .linux_runner
+  image: docker:latest
+  services:
+    - docker:dind
+  rules:
+    # Solo en merge requests a main
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+      when: manual
+      allow_failure: true
+    # Solo en push a develop
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop"'
+      when: on_success
+  script:
+    - |
+      echo "🔨 Building application..."
+      echo "🐳 Building Docker image..."
+      echo "📦 Image: $PROJECT_NAME:$CI_COMMIT_SHORT_SHA"
+      echo "✅ Build completed successfully"
+
+# =============================================================================
+# ESCENARIO 6: DEPLOY CON RULES POR AMBIENTE
+# =============================================================================
+deploy-staging:
+  stage: deploy
+  needs:
+    - build-application    # ← Espera al build
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    # Solo si deploy está habilitado y es push a develop
+    - if: '$ENABLE_DEPLOY == "true" && $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop"'
+      when: manual
+    # Automático en schedule a main
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == "main"'
+      when: on_success
+  environment:
+    name: staging
+    url: https://staging.example.com
+  script:
+    - |
+      echo "🚀 Deploying to staging..."
+      echo "🌍 Environment: staging"
+      echo "📦 Version: $CI_COMMIT_SHORT_SHA"
+      echo "✅ Deployment completed"
+
+deploy-production:
+  stage: deploy
+  needs:
+    - build-application    # ← Espera al build
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    # Solo manual en tag
+    - if: '$CI_COMMIT_TAG'
+      when: manual
+      allow_failure: true
+  environment:
+    name: production
+    url: https://production.example.com
+  script:
+    - |
+      echo "🚀 Deploying to production..."
+      echo "🌍 Environment: production"
+      echo "🏷️  Tag: $CI_COMMIT_TAG"
+      echo "⚠️  Production deployment requires manual approval"
+
+# =============================================================================
+# ESCENARIO 7: JOB CONDICIONAL QUE SE EJECUTA SIEMPRE
+# =============================================================================
+# Similar al notification del pipeline rl-dashboard
+cleanup:
+  stage: .post
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    # Siempre ejecutar, sin importar el resultado
+    - when: always
+  script:
+    - |
+      echo "🧹 Cleaning up..."
+      echo "📁 Removing temporary files..."
+      echo "🗑️  Cleaning up artifacts..."
+      echo "✅ Cleanup completed"
+
+# =============================================================================
+# ESCENARIO 8: JOB QUE FALLA INTENCIONALMENTE PARA DEMOSTRACIÓN
+# =============================================================================
+demo-failure:
+  stage: test
+  needs: ["validate-changes"]
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    # Solo para demostrar fallos
+    - if: '$CI_COMMIT_BRANCH == "demo-failure"'
+      when: on_success
+  script:
+    - |
+      echo "💥 This job will fail intentionally..."
+      echo "🔍 Demonstrating failure handling..."
+      exit 1
+  allow_failure: true  # ← No detiene el pipeline
+
+# =============================================================================
+# ESCENARIO 9: JOB CON NEEDS VACÍOS (EJECUCIÓN INMEDIATA)
+# =============================================================================
+fast-check:
+  stage: validate
+  needs: []  # ← No espera a nadie, se ejecuta inmediatamente
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+      when: on_success
+  script:
+    - |
+      echo "⚡ Fast check (no dependencies)..."
+      echo "🏃‍♂️ Running immediately without waiting..."
+      echo "✅ Fast check completed"
+
+# =============================================================================
+# ESCENARIO 10: JOB CON VARIABLES DINÁMICAS EN RULES
+# =============================================================================
+dynamic-job:
+  stage: security
+  needs: ["validate-changes"]
+  extends: .linux_runner
+  image: alpine:latest
+  rules:
+    # Usa variables del commit
+    - if: '$CI_COMMIT_MESSAGE =~ /\[security\]/ && $ENABLE_SECURITY == "true"'
+      when: on_success
+  script:
+    - |
+      echo "🔍 Dynamic job triggered by commit message..."
+      echo "📝 Commit message: $CI_COMMIT_MESSAGE"
+      echo "✅ Security check triggered by [security] tag"
+
+# =============================================================================
+# RESUMEN DE ESCENARIOS DEMOSTRADOS:
+# =============================================================================
+# 1. Rules básicas con múltiples condiciones
+# 2. Needs específico para control granular
+# 3. Needs múltiples para dependencias complejas
+# 4. Ejecución paralela con needs compartidos
+# 5. Rules complejas con condiciones anidadas
+# 6. Deploy por ambiente con reglas específicas
+# 7. Jobs que siempre se ejecutan (.post + always)
+# 8. Manejo de fallos con allow_failure
+# 9. Ejecución inmediata con needs: []
+# 10. Variables dinámicas en reglas
+# =============================================================================
