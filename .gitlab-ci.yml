@@ -1,4 +1,4 @@
-# Pipeline Principal - POC Module Pipelines
+ # Pipeline Principal - POC Module Pipelines
 # Este pipeline utiliza todos los módulos de la shared library
 
 # Definición de stages directamente en el pipeline principal
@@ -44,25 +44,25 @@ variables:
 # Include de los módulos (sin stages.yml)
 include:
   # Change validation module
-  - project: 'shared-library/ci-templates'
-    file: 'modules/change_validation.yml'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/change_validation.yml'
     ref: 'main'
   
   # Dummy modules
-  - project: 'shared-library/ci-templates'
-    file: 'modules/dummy1.yml'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy1.yml'
     ref: 'main'
-  - project: 'shared-library/ci-templates'
-    file: 'modules/dummy2.yml'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy2.yml'
     ref: 'main'
-  - project: 'shared-library/ci-templates'
-    file: 'modules/dummy3.yml'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy3.yml'
     ref: 'main'
-  - project: 'shared-library/ci-templates'
-    file: 'modules/dummy4.yml'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy4.yml'
     ref: 'main'
-  - project: 'shared-library/ci-templates'
-    file: 'modules/dummy5.yml'
+  - project: 'devops/module-pipelines'
+    file: 'poc/shared-library/ci-templates/modules/dummy5.yml'
     ref: 'main'
 
 # Jobs principales del pipeline
